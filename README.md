@@ -1,5 +1,7 @@
 # Chat with your PDF (RAG)
 
+**Live demo:** https://rag-project-jpwkc6sdb4uw6cgaozvdu7.streamlit.app/
+
 Upload a PDF and ask questions about it. The app finds the most relevant
 parts of the document and uses an LLM to answer, with source page numbers.
 If the answer is not in the document, it says so instead of guessing.
