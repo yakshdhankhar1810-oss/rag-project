@@ -59,8 +59,20 @@ from dotenv import load_dotenv
 from google import genai
 
 load_dotenv()
-client = genai.Client()   # key .env se apne aap le leta hai
-MODEL_NAME = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
+def _setting(name):
+    """Pehle environment/.env se padho, phir Streamlit secrets se."""
+    value = os.getenv(name)
+    if value:
+        return value
+    try:
+        import streamlit as st
+        return st.secrets.get(name)
+    except Exception:
+        return None
+
+
+client = genai.Client(api_key=_setting("GEMINI_API_KEY") or _setting("GOOGLE_API_KEY"))
+MODEL_NAME = _setting("GEMINI_MODEL") or "gemini-3.5-flash"
 
 
 def answer(query, index, chunks, k=4):
