@@ -105,19 +105,20 @@ def generate_with_retry(prompt, retries=3):
 MIN_SCORE = 0.28
 
 
-def answer(query, index, chunks, k=4, min_score=None):
-    """Answer a question using only chunks that are similar enough to it."""
+def answer_detailed(query, index, chunks, k=4, min_score=None):
+    """Answer a question and also return the source chunks that were used."""
     if min_score is None:
         min_score = MIN_SCORE
 
+    not_found = "I couldn't find this in the document."
     scored = search_scored(query, index, chunks, k)
-    hits = [chunk for chunk, score in scored if score >= min_score]
+    hits = [(chunk, score) for chunk, score in scored if score >= min_score]
 
-    # No relevant chunk at all: skip the LLM call completely.
+    # No chunk is similar enough: skip the LLM call completely.
     if not hits:
-        return "I couldn't find this in the document.", []
+        return {"text": not_found, "pages": [], "sources": []}
 
-    context = "\n\n".join(f"[Page {h['page']}]\n{h['text']}" for h in hits)
+    context = "\n\n".join(f"[Page {c['page']}]\n{c['text']}" for c, _ in hits)
 
     prompt = f"""You are a helpful study assistant.
 Answer the question using ONLY the context below.
@@ -134,10 +135,20 @@ Question: {query}
     response = generate_with_retry(prompt)
     text = (response.text or "").strip()
     if "NOT_FOUND" in text:
-        return "I couldn't find this in the document.", []
+        return {"text": not_found, "pages": [], "sources": []}
 
-    pages_used = sorted({h["page"] for h in hits})
-    return text, pages_used
+    sources = [
+        {"page": c["page"], "score": round(s, 2), "text": c["text"]}
+        for c, s in hits
+    ]
+    pages = sorted({s["page"] for s in sources})
+    return {"text": text, "pages": pages, "sources": sources}
+
+
+def answer(query, index, chunks, k=4, min_score=None):
+    """Backward-compatible wrapper: returns (text, pages)."""
+    result = answer_detailed(query, index, chunks, k, min_score)
+    return result["text"], result["pages"]
 
 
 def search_scored(query, index, chunks, k=4):
